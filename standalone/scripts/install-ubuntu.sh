@@ -18,6 +18,8 @@ apt-get install -y --no-install-recommends \
   python3-venv \
   python3-pip \
   python3-flask \
+  libfontconfig1 \
+  libfreetype6 \
   poppler-utils \
   default-jre \
   libreoffice \
@@ -58,6 +60,10 @@ rm -f /tmp/H2Orestart.oxt
 RHWP_PYTHON_VERSION="${RHWP_PYTHON_VERSION:-0.8.1}"
 APP_DIR="${APP_DIR:-/opt/mass-doc-to-pdf}"
 mkdir -p "${APP_DIR}"
+if ! RHWP_CLI_INSTALL_DIR="${APP_DIR}/bin" RHWP_CLI_PREBUILT_ONLY=1 \
+  bash "$(dirname "${BASH_SOURCE[0]}")/install-rhwp-cli.sh"; then
+  echo "WARN: rhwp CLI installation failed; retaining Python/LibreOffice fallbacks." >&2
+fi
 python3 -m venv "${APP_DIR}/venv"
 if "${APP_DIR}/venv/bin/pip" install --no-cache-dir "rhwp-python==${RHWP_PYTHON_VERSION}"; then
   # rhwp-python's manylinux wheel bundles a freetype that predates

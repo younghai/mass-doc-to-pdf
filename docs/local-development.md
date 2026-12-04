@@ -35,7 +35,7 @@ uv pip install --python tmp/local-runtime/bin/python rhwp-python==0.8.1 Flask==3
 
 `.env.local`에는 `HWPTOPDF_BIN_DIR`(soffice/pdftoppm 디렉터리), `GOOGLE_CHROME`(선택적 builtin fallback), `LIBREOFFICE_PATH`를 설정합니다. 현재는 Codex 번들 LibreOffice/Poppler와 설치된 Chromium 경로가 연결되어 있습니다. 이 경로들은 다른 Mac으로 복사할 때 새 환경에 맞게 변경해야 합니다. `HOST`, DB, 포트, 개발 인증, 저장소는 실행 명령이 로컬 전용 값으로 고정합니다.
 
-HWP/HWPX는 rhwp-python 0.8.1(코어 0.7.17)을 우선 사용합니다. Office 파일은 LibreOffice sidecar를 사용합니다. 상용 엔진과 회의록 labs는 이 실행에서 활성화하지 않습니다. LibreOffice fallback의 HWP/HWPX 호환성과 원본 대비 완전한 레이아웃 충실도는 별도 검증 대상입니다.
+HWP/HWPX 정밀 변환은 rhwp CLI v0.9.1을 우선 사용하고 rhwp-python 0.8.1을 fallback으로 유지합니다. CLI 설치는 `RHWP_CLI_PREBUILT_ONLY=1 bash standalone/scripts/install-rhwp-cli.sh`이며 기본 경로는 `bin/rhwp`입니다. `.env.local`의 `RHWP_CLI_PATH`와 `RHWP_CLI_ENABLED=0`으로 경로/활성화를 바꿀 수 있습니다. 미설치/실행 불가 엔진은 부팅 preflight에서 제외됩니다. 실행 중인 서버는 재시작해야 새 활성화 설정을 읽습니다. Office 파일은 LibreOffice sidecar를 사용합니다. 상용 엔진과 회의록 labs는 이 실행에서 활성화하지 않습니다. v0.9.1의 변환·레이아웃 충실도는 미검증입니다. 아래 점검 기록은 과거 버전의 이력이며 v0.9.1 결과가 아닙니다.
 
 ## 점검
 

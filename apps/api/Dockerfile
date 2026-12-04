@@ -1,5 +1,6 @@
 # Build context is the repo root: docker build -f apps/api/Dockerfile .
-FROM node:24-slim AS base
+# rhwp 0.9.1 Linux releases target Ubuntu 24.04/glibc 2.39.
+FROM node:24-trixie-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@10.32.1
@@ -22,8 +23,8 @@ ENV NODE_ENV=production
 # rhwp-python is pinned for reproducible quality; bump deliberately and re-run
 # the quality corpus (docs/changes/2026-06-11-hwp-quality-corpus.md).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      python3 python3-venv poppler-utils \
-      libfreetype6 \
+      python3 python3-venv poppler-utils curl \
+      libfreetype6 libfontconfig1 \
       fonts-nanum fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/rhwp \
@@ -40,6 +41,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && find /opt/rhwp -path '*/rhwp_python.libs/libfreetype-*.so.6' \
          -exec ln -sf "$SYS_FT" {} +
 ENV RHWP_PYTHON=/opt/rhwp/bin/python3
+COPY standalone/scripts/install-rhwp-cli.sh /tmp/install-rhwp-cli.sh
+RUN RHWP_CLI_INSTALL_DIR=/opt/rhwp-cli/bin RHWP_CLI_PREBUILT_ONLY=1 \
+      bash /tmp/install-rhwp-cli.sh \
+    && rm /tmp/install-rhwp-cli.sh
+ENV RHWP_CLI_ENABLED=1 RHWP_CLI_PATH=/opt/rhwp-cli/bin/rhwp RHWP_CLI_TIMEOUT_MS=180000
 COPY --from=build /app /app
 WORKDIR /app/apps/api
 EXPOSE 8000
