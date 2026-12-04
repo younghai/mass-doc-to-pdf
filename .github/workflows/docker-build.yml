@@ -86,6 +86,8 @@ jobs:
       # repoints its bundled freetype at the distro copy (FT_Palette_Select
       # workaround); until now a silent breakage there only surfaced at deploy
       # as every HWP job falling back to H2Orestart (2026-06-14 rehearsal class).
+      # Since the rhwp-cli v0.9.1 bump the CLI is the primary precise engine and
+      # is installed in-image, so each fixture is converted with BOTH engines.
       - name: Fetch pinned fixtures
         run: bash standalone/scripts/rhwp-bump-gate.sh fetch fixtures-cache
 
@@ -100,7 +102,7 @@ jobs:
             [ -f "$f" ] || continue
             name="$(basename "$f")"
             echo "::group::smoke $name"
-            if docker run --rm                  -v "$PWD/fixtures-cache:/fixtures:ro"                  hwptopdf-api:smoke                  /bin/sh -c "cd /app/apps/api && /opt/rhwp/bin/python3 src/convert/workers/rhwp_worker.py /fixtures/$name /tmp/out.pdf && head -c 5 /tmp/out.pdf | grep -q '%PDF-'"; then
+            if docker run --rm                  -v "$PWD/fixtures-cache:/fixtures:ro"                  hwptopdf-api:smoke                  /bin/sh -c "cd /app/apps/api && /opt/rhwp/bin/python3 src/convert/workers/rhwp_worker.py /fixtures/$name /tmp/py-out.pdf && head -c 5 /tmp/py-out.pdf | grep -q '%PDF-' && /opt/rhwp-cli/bin/rhwp export-pdf /fixtures/$name -o /tmp/cli-out.pdf && head -c 5 /tmp/cli-out.pdf | grep -q '%PDF-'"; then
               echo "ok: $name"
             else
               echo "FAILED: $name"; fails=$((fails+1))

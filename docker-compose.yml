@@ -59,6 +59,7 @@ services:
       ALLOW_DEV_AUTH: ${ALLOW_DEV_AUTH:-1}
       WEB_ORIGIN: http://localhost:8081
       PORT: "8000"
+      RHWP_CLI_ENABLED: ${RHWP_CLI_ENABLED:-1}
       USE_QUEUE: "1"
       SEARCH_ENABLED: ${SEARCH_ENABLED:-0}
       SEARCH_CF_ACCOUNT_ID: ${SEARCH_CF_ACCOUNT_ID:-}
@@ -106,6 +107,7 @@ services:
       ALLOW_DEV_AUTH: ${ALLOW_DEV_AUTH:-1}
       WEB_ORIGIN: http://localhost:8081
       USE_QUEUE: "1"
+      RHWP_CLI_ENABLED: ${RHWP_CLI_ENABLED:-1}
     volumes: ["api-data:/data"]
     depends_on:
       api:

@@ -6,11 +6,28 @@ INSTALL_DIR="${RHWP_CLI_INSTALL_DIR:-$ROOT/bin}"
 # Pin to a released tag for reproducible CLI quality. `main` is still accepted
 # but disables the prebuilt-binary path (no release assets exist for it) and
 # forces a source build.
-VERSION="${RHWP_CLI_VERSION:-v0.9.0}"
+VERSION="${RHWP_CLI_VERSION:-v0.9.1}"
 REPO_URL="${RHWP_CLI_REPO_URL:-https://github.com/edwardkim/rhwp.git}"
 SOURCE_DIR="${RHWP_CLI_SOURCE_DIR:-$ROOT/.rhwp-src}"
 
 mkdir -p "$INSTALL_DIR"
+
+install_binary() {
+  local source="$1"
+  local staged
+  staged="$(mktemp "$INSTALL_DIR/.rhwp-install.XXXXXX")"
+  if ! install -m 0755 "$source" "$staged"; then
+    rm -f "$staged"
+    return 1
+  fi
+  if [ -e "$INSTALL_DIR/rhwp" ]; then
+    local backup
+    backup="$(mktemp "$INSTALL_DIR/rhwp.backup.XXXXXX")"
+    cp -p "$INSTALL_DIR/rhwp" "$backup"
+    echo "Previous rhwp preserved at $backup"
+  fi
+  mv -f "$staged" "$INSTALL_DIR/rhwp"
+}
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then
@@ -31,7 +48,7 @@ install_extracted_binary() {
   if [ -z "$bin" ]; then
     return 1
   fi
-  install -m 0755 "$bin" "$INSTALL_DIR/rhwp"
+  install_binary "$bin"
 }
 
 # 1) Explicit URL override — operator supplies an exact binary or tarball.
@@ -50,7 +67,7 @@ if [ -n "${RHWP_CLI_URL:-}" ]; then
       ;;
     *)
       curl -fsSL "$RHWP_CLI_URL" -o "$TMP/rhwp"
-      install -m 0755 "$TMP/rhwp" "$INSTALL_DIR/rhwp"
+      install_binary "$TMP/rhwp"
       ;;
   esac
   echo "RHWP_CLI_PATH=$INSTALL_DIR/rhwp"
@@ -59,14 +76,15 @@ fi
 
 # 2) Preferred default: download the official prebuilt release binary for this
 # platform and verify it against the release SHA256SUMS. Avoids the Rust
-# toolchain entirely. Falls through to the source build on any failure (e.g. an
-# unpublished platform like linux-aarch64, or a checksum mismatch).
+# toolchain entirely. Missing assets may fall back to source; checksum failures
+# stop installation without replacing an existing binary.
 if [ "$VERSION" != "main" ] && [ "${RHWP_CLI_FROM_SOURCE:-0}" != "1" ]; then
   OS="$(uname -s)"
   ARCH="$(uname -m)"
   ASSET_PLATFORM=""
   case "$OS:$ARCH" in
     Linux:x86_64|Linux:amd64) ASSET_PLATFORM="linux-x86_64" ;;
+    Linux:aarch64|Linux:arm64) ASSET_PLATFORM="linux-aarch64" ;;
     Darwin:arm64|Darwin:aarch64) ASSET_PLATFORM="macos-aarch64" ;;
     Darwin:x86_64) ASSET_PLATFORM="macos-x86_64" ;;
   esac
@@ -78,19 +96,20 @@ if [ "$VERSION" != "main" ] && [ "${RHWP_CLI_FROM_SOURCE:-0}" != "1" ]; then
     trap 'rm -rf "$TMP"' EXIT
     if curl -fsSL "$BASE/$ASSET" -o "$TMP/$ASSET" \
        && curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt"; then
-      want="$(grep -F "$ASSET" "$TMP/SHA256SUMS.txt" | awk '{print $1}' | head -n 1)"
+      want="$(awk -v asset="$ASSET" '$2 == asset || $2 == "*" asset { print $1; exit }' "$TMP/SHA256SUMS.txt")"
       got="$(sha256_of "$TMP/$ASSET")"
       if [ -n "$want" ] && [ "$want" = "$got" ]; then
         mkdir -p "$TMP/extract"
         tar -xzf "$TMP/$ASSET" -C "$TMP/extract"
         if install_extracted_binary "$TMP/extract"; then
           echo "RHWP_CLI_PATH=$INSTALL_DIR/rhwp (prebuilt ${VERSION} ${ASSET_PLATFORM}, sha256 verified)"
-          echo "Set RHWP_CLI_ENABLED=1 in .env.standalone after validating quality reports."
+          echo "Installed only; document conversion quality has not been checked."
           exit 0
         fi
         echo "WARN: prebuilt ${ASSET} had no rhwp binary; falling back to source build." >&2
       else
-        echo "WARN: checksum mismatch/missing for ${ASSET} (want=${want:-none} got=${got}); falling back to source build." >&2
+        echo "ERROR: checksum mismatch/missing for ${ASSET}; existing binary was preserved." >&2
+        exit 1
       fi
     else
       echo "WARN: prebuilt ${ASSET} not available; falling back to source build." >&2
@@ -100,6 +119,11 @@ if [ "$VERSION" != "main" ] && [ "${RHWP_CLI_FROM_SOURCE:-0}" != "1" ]; then
   fi
 fi
 
+if [ "${RHWP_CLI_PREBUILT_ONLY:-0}" = "1" ]; then
+  echo "No usable prebuilt rhwp ${VERSION}; source builds are disabled." >&2
+  exit 1
+fi
+
 # 3) Source build fallback (requires Rust). Used for `main`, unpublished
 # platforms, RHWP_CLI_FROM_SOURCE=1, or when the prebuilt path failed above.
 if ! command -v cargo >/dev/null 2>&1; then
@@ -107,7 +131,10 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 
-rm -rf "$SOURCE_DIR"
+if [ -e "$SOURCE_DIR" ]; then
+  echo "Source directory already exists: $SOURCE_DIR. Choose a fresh RHWP_CLI_SOURCE_DIR; existing sources will not be removed." >&2
+  exit 1
+fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 if [ -n "${RHWP_CLI_ARCHIVE_URL:-}" ]; then
@@ -122,9 +149,9 @@ curl -fsSL "$ARCHIVE_URL" -o "$TMP/rhwp.tar.gz"
 tar -xzf "$TMP/rhwp.tar.gz" -C "$SOURCE_DIR" --strip-components=1
 (
   cd "$SOURCE_DIR"
-  cargo build --release --bin rhwp
+  cargo build --locked --release --bin rhwp --features native-skia
 )
-install -m 0755 "$SOURCE_DIR/target/release/rhwp" "$INSTALL_DIR/rhwp"
+install_binary "$SOURCE_DIR/target/release/rhwp"
 
 echo "RHWP_CLI_PATH=$INSTALL_DIR/rhwp (built from source ${VERSION})"
-echo "Set RHWP_CLI_ENABLED=1 in .env.standalone after validating quality reports."
+echo "Installed only; document conversion quality has not been checked."

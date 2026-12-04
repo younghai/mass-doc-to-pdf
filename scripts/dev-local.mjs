@@ -39,7 +39,9 @@ const env = {
   HWP_SIDECAR_URL: "http://127.0.0.1:8080",
   RHWP_PYTHON: python,
   RHWP_ENABLED: "1",
-  RHWP_CLI_ENABLED: "0",
+  RHWP_CLI_ENABLED: process.env.RHWP_CLI_ENABLED ?? "1",
+  RHWP_CLI_PATH: process.env.RHWP_CLI_PATH ?? join(root, "bin/rhwp"),
+  RHWP_CLI_TIMEOUT_MS: process.env.RHWP_CLI_TIMEOUT_MS ?? "180000",
   HANCOM_BASE_URL: "",
   ASPOSE_BASE_URL: "",
   VITE_ENABLE_MEETINGS: "0",
@@ -123,7 +125,7 @@ try {
     start({ name: "converter", command: python, args: ["-m", "gunicorn", "--bind", "127.0.0.1:8080", "--workers", "2", "--timeout", "180", "--control-socket", join(dataRoot, "gunicorn.ctl"), "app:app"], cwd: "hwp-sidecar" });
     await waitFor("http://127.0.0.1:8080/health");
     start({ name: "API", command: process.execPath, args: ["dist/server.js"], cwd: "apps/api" });
-    await waitFor("http://127.0.0.1:8000/health");
+    await waitFor("http://127.0.0.1:18000/health");
     start({ name: "worker", command: process.execPath, args: ["dist/queue/worker-main.js"], cwd: "apps/api" });
     start({ name: "web", command: process.execPath, args: ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--strictPort"], cwd: "apps/web" });
     await waitFor("http://127.0.0.1:5173/api/auth/session");

@@ -50,12 +50,14 @@ describe("buildQualityReport", () => {
       });
     // Ladder locked to the 8 KB floor (quality.ts). Measured anchors from the
     // fixture gate: degenerate output stays a few KB; the smallest legitimate
-    // document is ~15.9 KB (rhwp-cli v0.9.0) / ~16.3 KB (rhwp-python 0.8.1).
-    // When the floor moves, these anchors must move with it and the gate
-    // baseline must justify the shift (see fixtures/rhwp/manifest.json).
+    // document is ~12.5 KB (rhwp-cli v0.9.1; ~15.9 KB on v0.9.0) / ~16.3 KB
+    // (rhwp-python 0.8.1). When the floor moves, these anchors must move with
+    // it and the gate baseline must justify the shift (see
+    // fixtures/rhwp/manifest.json).
     expect(judge(5_000).status).toBe("review");            // degenerate class
     expect(judge(7_999).status).toBe("review");            // just under floor
     expect(judge(8_200).status).toBe("passed");            // just over floor
+    expect(judge(12_486).status).toBe("passed");           // measured sparse-note min (v0.9.1)
     expect(judge(15_888).status).toBe("passed");           // measured sparse-note min (v0.9.0)
     expect(judge(22_600).status).toBe("passed");           // measured sparse-form min (our corpus)
   });
