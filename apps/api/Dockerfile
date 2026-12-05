@@ -1,6 +1,6 @@
 # Build context is the repo root: docker build -f apps/api/Dockerfile .
 # rhwp 0.9.1 Linux releases target Ubuntu 24.04/glibc 2.39.
-FROM node:24-trixie-slim AS base
+FROM node:26-trixie-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@10.32.1
